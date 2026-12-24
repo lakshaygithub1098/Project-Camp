@@ -20,16 +20,13 @@ export default function Register() {
     const onSubmit = async (values) => {
         setFormError(null);
         try {
-            const result = await registerUser({
+            await registerUser({
                 email: values.email,
                 username: values.username,
                 password: values.password,
                 fullName: values.fullName || undefined,
             });
-            toast.success(result.verificationSent === false
-                ? 'Account created. You can sign in now. Verification email was not sent.'
-                : 'Account created. Check your inbox to verify your email.');
-            // Registration does not sign the user in, so send them to login.
+            toast.success('Account created. You can sign in now.');
             navigate('/login', { replace: true, state: location.state });
         }
         catch (error) {

@@ -29,18 +29,6 @@ export const authService = {
             data: payload,
         });
     },
-    verifyEmail(verificationToken) {
-        return request({
-            method: 'GET',
-            url: endpoints.auth.verifyEmail(verificationToken),
-        });
-    },
-    resendEmailVerification() {
-        return request({
-            method: 'POST',
-            url: endpoints.auth.resendEmailVerification,
-        });
-    },
     forgotPassword(email) {
         return request({
             method: 'POST',

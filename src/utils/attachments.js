@@ -16,6 +16,13 @@ export async function downloadAttachment(req, res) {
 }
 
 function cloudEnabled() {
+  // The SDK can read all three credentials from one server-side URL.
+  if (process.env.CLOUDINARY_URL) {
+    const config = cloudinary.config(true);
+    if (!config.cloud_name || !config.api_key || !config.api_secret)
+      throw new ApiError(503, "Cloudinary configuration is incomplete");
+    return true;
+  }
   const {
     CLOUDINARY_CLOUD_NAME: cloud_name,
     CLOUDINARY_API_KEY: api_key,

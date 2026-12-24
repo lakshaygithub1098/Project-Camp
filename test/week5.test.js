@@ -94,6 +94,7 @@ test("Week 5 invitations, uploads and board", async (t) => {
     "local attachments and persisted board moves respect permissions",
     async () => {
       for (const key of [
+        "CLOUDINARY_URL",
         "CLOUDINARY_CLOUD_NAME",
         "CLOUDINARY_API_KEY",
         "CLOUDINARY_API_SECRET",
@@ -156,8 +157,11 @@ test("Week 5 invitations, uploads and board", async (t) => {
         destroyed.push(id),
       );
       const row = await api(owner, "POST", tasks, form("one.txt"), 201);
+      process.env.CLOUDINARY_URL = "cloudinary://key:secret@sample";
+      context.after(() => { delete process.env.CLOUDINARY_URL; });
       const path = tasks + "/t/" + row._id;
       const edited = await api(owner, "PUT", path, form("two.txt"));
+      assert.equal(cloudinary.config().cloud_name, "sample");
       assert.equal(edited.attachments[0].url, "https://example.com/file1");
       assert.equal(edited.attachments[1].name, "two.txt");
       const logged = context.mock.method(console, "error", () => {});

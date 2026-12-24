@@ -64,9 +64,6 @@ export function UserMenu() {
           <div className="border-b border-border px-4 py-3">
             <p className="truncate text-sm font-medium text-fg">{name}</p>
             <p className="truncate text-xs text-muted">{user.email}</p>
-            {!user.isEmailVerified && (
-              <p className="mt-1.5 text-xs text-warning">Email not verified</p>
-            )}
           </div>
 
           <div className="p-1.5">

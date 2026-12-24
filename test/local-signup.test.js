@@ -12,9 +12,9 @@ test("local signup and login work without SMTP credentials", async (t) => {
   const credentials = { email: "lan@example.com", password: "TestOnly123!" };
   const account = { ...credentials, username: "laptop", fullName: "Local Tester" };
   const signup = await api(null, "POST", "/auth/register", account, 201);
-  assert.equal(signup.verificationSent, false);
+  assert.equal(signup.verificationSent, undefined);
   assert.equal(signup.user.fullName, account.fullName);
-  assert.equal(signup.user.isEmailVerified, false);
+  assert.equal(signup.user.isEmailVerified, undefined);
   const login = await api(null, "POST", "/auth/login", credentials);
   assert.equal(login.user._id, signup.user._id);
   await api(null, "POST", "/auth/register", account, 409);

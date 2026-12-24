@@ -18,10 +18,8 @@ export const endpoints = {
         currentUser: '/auth/current-user',
         changePassword: '/auth/change-password',
         refreshToken: '/auth/refresh-token',
-        verifyEmail: (token) => `/auth/verify-email/${encodeURIComponent(token)}`,
         forgotPassword: '/auth/forgot-password',
         resetPassword: (token) => `/auth/reset-password/${encodeURIComponent(token)}`,
-        resendEmailVerification: '/auth/resend-email-verification',
         /** Not implemented on the backend yet; see profileService.updateProfile. */
         updateProfile: '/auth/update-profile',
     },

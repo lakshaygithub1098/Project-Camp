@@ -10,7 +10,6 @@ const AUTH_FREE_PATHS = [
     '/auth/refresh-token',
     '/auth/forgot-password',
     '/auth/reset-password',
-    '/auth/verify-email',
 ];
 export const http = axios.create({
     baseURL: API_BASE_URL,

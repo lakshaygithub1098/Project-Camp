@@ -1,18 +1,16 @@
-import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { BadgeCheck, MailWarning, ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { authService } from '@/services';
 import { changePasswordSchema } from '@/lib/validation';
 import { normalizeApiError } from '@/lib/api-error';
 import { PageHeader } from '@/components/common';
-import { Avatar, Badge, Button, Card, CardBody, CardHeader, PasswordInput } from '@/components/ui';
+import { Avatar, Button, Card, CardBody, CardHeader, PasswordInput } from '@/components/ui';
 import { displayName, formatDate } from '@/lib/format';
 export default function Profile() {
   const { user, refresh } = useAuth();
-  const [isResending, setIsResending] = useState(false);
   const {
     register,
     handleSubmit,
@@ -43,17 +41,6 @@ export default function Profile() {
       toast.error(message);
     }
   };
-  const handleResendVerification = async () => {
-    setIsResending(true);
-    try {
-      await authService.resendEmailVerification();
-      toast.success('Verification email sent');
-    } catch (error) {
-      toast.error(normalizeApiError(error).message);
-    } finally {
-      setIsResending(false);
-    }
-  };
   return (
     <>
       <PageHeader title="Profile" description="Your account details and password." />
@@ -65,20 +52,6 @@ export default function Profile() {
 
             <h2 className="mt-4 text-base font-semibold text-fg">{name}</h2>
             <p className="mt-0.5 text-sm text-muted">@{user.username}</p>
-
-            <div className="mt-3">
-              {user.isEmailVerified ? (
-                <Badge tone="success">
-                  <BadgeCheck className="h-3 w-3" aria-hidden />
-                  Verified
-                </Badge>
-              ) : (
-                <Badge tone="warning">
-                  <MailWarning className="h-3 w-3" aria-hidden />
-                  Unverified
-                </Badge>
-              )}
-            </div>
 
             <p className="mt-4 text-xs text-subtle">Joined {formatDate(user.createdAt)}</p>
           </CardBody>
@@ -112,16 +85,6 @@ export default function Profile() {
                   <dt className="text-xs font-medium uppercase tracking-wide text-muted">Email</dt>
                   <dd className="mt-1 flex flex-wrap items-center gap-3 text-sm text-fg">
                     {user.email}
-                    {!user.isEmailVerified && (
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={handleResendVerification}
-                        isLoading={isResending}
-                      >
-                        Resend verification
-                      </Button>
-                    )}
                   </dd>
                 </div>
               </dl>

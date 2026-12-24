@@ -25,7 +25,7 @@ The API is mounted at `/api/v1` — health check: [`/api/v1/healthcheck`](https:
 
 Point `client/.env` at `VITE_API_BASE_URL=http://localhost:8000/api/v1` to develop against a local backend instead of the hosted one.
 
-For testing on another laptop on trusted Wi-Fi, run `npm run dev` and `npm --prefix client run dev:lan` on the host. Open `http://<host-Wi-Fi-IPv4>:5173/register` on the other device. Vite forwards API and Socket.IO requests to the local backend. Check `/api/v1/healthcheck` on the same frontend address if signup fails. Use test credentials on local HTTP. Missing Mailtrap credentials skip verification mail without blocking signup.
+For testing on another laptop on trusted Wi-Fi, run `npm run dev` and `npm --prefix client run dev:lan` on the host. Open `http://<host-Wi-Fi-IPv4>:5173/register` on the other device. Vite forwards API and Socket.IO requests to the local backend. Check `/api/v1/healthcheck` on the same frontend address if signup fails. Use test credentials on local HTTP.
 
 ---
 
@@ -120,7 +120,7 @@ VITE_API_BASE_URL=http://localhost:8000/api/v1
 
 ## Limitations
 
-- Verification and reset emails require mail credentials. Local registration can succeed without sending email.
+- Password reset emails require SMTP credentials. New accounts can sign in immediately.
 - Project activity shows recent changes. Older changes are not backfilled.
 - Profile details are read-only. Users can change their passwords.
 - See the deployment notes below for attachment storage and hosting limitations.
@@ -160,5 +160,5 @@ Two Vercel projects build from the same GitHub main branch.
 1. **Backend** — use the repository root with the Other preset. [vercel.json](vercel.json) routes HTTP and Socket.IO to [api/index.js](api/index.js). Set the Atlas URI, JWT secrets and expiries, server URL, frontend origin and reset URL in the backend environment. Check [API health](https://projectcamp-workspace-api.vercel.app/api/v1/healthcheck).
 2. **Frontend** — use the Vite preset with root directory `client`. Set `VITE_API_BASE_URL=https://projectcamp-workspace-api.vercel.app/api/v1` before building. Never put backend secrets in the frontend environment.
 3. **Chat** — the Socket.IO MongoDB adapter uses Atlas change streams to relay events between instances. Temporary events expire after two minutes. Message history lives in a separate collection.
-4. **Uploads** — use Cloudinary if configured. Otherwise Vercel saves small files in Atlas, which counts against the database storage quota. Local development uses disk. The hosted form limits uploads to 4 MB total per save. Anyone with an attachment URL can download it.
-5. **Email** — configure an SMTP provider for verification and password resets. Registration also works without SMTP.
+4. **Uploads** — set `CLOUDINARY_URL` as a sensitive backend variable and redeploy to store new uploads in Cloudinary. Without it or the three separate credentials, Vercel saves small files in Atlas and local development uses disk. The hosted form limits uploads to 4 MB total per save. Anyone with an attachment URL can download it.
+5. **Email** — configure an SMTP provider for password resets. Registration also works without SMTP.

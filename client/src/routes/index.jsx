@@ -10,7 +10,6 @@ import { PageLoader } from '@/components/ui';
 const Landing = lazy(() => import('@/pages/Landing'));
 const Login = lazy(() => import('@/pages/auth/Login'));
 const Register = lazy(() => import('@/pages/auth/Register'));
-const VerifyEmail = lazy(() => import('@/pages/auth/VerifyEmail'));
 const ForgotPassword = lazy(() => import('@/pages/auth/ForgotPassword'));
 const ResetPassword = lazy(() => import('@/pages/auth/ResetPassword'));
 const Dashboard = lazy(() => import('@/pages/Dashboard'));
@@ -51,13 +50,6 @@ const routes = [
                     { path: '/reset-password/:resetToken', element: withSuspense(<ResetPassword />) },
                 ],
             },
-        ],
-    },
-    // Email verification stays reachable whether or not you are signed in.
-    {
-        element: <AuthLayout />,
-        children: [
-            { path: '/verify-email/:verificationToken', element: withSuspense(<VerifyEmail />) },
         ],
     },
     {

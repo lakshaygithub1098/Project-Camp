@@ -38,10 +38,6 @@ const userSchema = new Schema(
       type: String,
       required: [true, "Password is required"],
     },
-    isEmailVerified: {
-      type: Boolean,
-      default: false,
-    },
     refreshToken: {
       type: String,
     },
@@ -49,12 +45,6 @@ const userSchema = new Schema(
       type: String,
     },
     forgotPasswordExpiry: {
-      type: Date,
-    },
-    emailVerificationToken: {
-      type: String,
-    },
-    emailVerificationExpiry: {
       type: Date,
     },
   },

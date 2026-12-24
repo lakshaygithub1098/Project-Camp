@@ -8,7 +8,6 @@ import { UserMenu } from '@/components/common/UserMenu';
 import { NotificationBell } from '@/components/common/NotificationBell';
 import { ThemeToggleButton } from '@/components/common/ThemeToggle';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
-import { VerifyEmailBanner } from '@/components/common/VerifyEmailBanner';
 import { Button } from '@/components/ui';
 /** Sidebar + topbar shell for every authenticated page. */
 export function DashboardLayout() {
@@ -48,7 +47,6 @@ export function DashboardLayout() {
       <div className="bg-sidebar lg:ml-64">
         <main className="flex min-h-[calc(100dvh-3rem)] flex-col bg-bg px-4 py-5 sm:px-7 lg:rounded-tl-xl">
           <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col">
-            <VerifyEmailBanner />
             {/* Keyed by path so a crash on one page clears when the user navigates. */}
             <ErrorBoundary resetKey={location.pathname}>
               <Outlet />

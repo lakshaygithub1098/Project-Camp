@@ -2,7 +2,7 @@ import Mailgen from "mailgen";
 import nodemailer from "nodemailer";
 
 const sendEmail = async (options) => {
-  // Local signup should still work when no Mailtrap account is configured.
+  // Skip password reset mail when SMTP is unavailable.
   if (!process.env.MAILTRAP_SMTP_USER || !process.env.MAILTRAP_SMTP_PASS) return false;
   const mailGenerator = new Mailgen({
     theme: "default",
@@ -45,26 +45,6 @@ const sendEmail = async (options) => {
   }
 };
 
-const emailVerificationMailgenContent = (username, verficationUrl) => {
-  return {
-    body: {
-      name: username,
-      intro: "Welcome to our App! we'are excited to have you on board.",
-      action: {
-        instructions:
-          "To verify your email please click on the following button",
-        button: {
-          color: "#22BC66",
-          text: "Verify your email",
-          link: verficationUrl,
-        },
-      },
-      outro:
-        "Need help, or have questions? Just reply to this email, we'd love to help.",
-    },
-  };
-};
-
 const forgotPasswordMailgenContent = (username, passwordResetUrl) => {
   return {
     body: {
@@ -86,7 +66,6 @@ const forgotPasswordMailgenContent = (username, passwordResetUrl) => {
 };
 
 export {
-  emailVerificationMailgenContent,
   forgotPasswordMailgenContent,
   sendEmail,
 };
