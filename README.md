@@ -7,14 +7,14 @@ A collaborative project management app (simplified Jira/Trello) built with React
 | Service | URL | Host |
 |---|---|---|
 | **Frontend** (React + Vite) | https://project-camp-fnza.vercel.app | Vercel |
-| **Backend API** (Express + MongoDB) | https://project-camp-server.onrender.com | Render |
+| **Backend API** (Express + MongoDB) | https://projectcamp-workspace-api.vercel.app | Vercel |
 | **Database** | MongoDB Atlas | Atlas free tier |
 
 **[Open the app →](https://project-camp-fnza.vercel.app)**
 
-The API is mounted at `/api/v1` — health check: [`/api/v1/healthcheck`](https://project-camp-server.onrender.com/api/v1/healthcheck)
+The API is mounted at `/api/v1` — health check: [`/api/v1/healthcheck`](https://projectcamp-workspace-api.vercel.app/api/v1/healthcheck)
 
-> The Render free tier sleeps after 15 minutes of inactivity. The first request after a sleep takes 30–60 seconds to wake the server; subsequent requests are fast.
+> Chat uses WebSocket connections. Socket.IO reconnects when a Vercel function reaches its time limit.
 
 ## Running Locally
 
@@ -79,22 +79,24 @@ Run `npm test` from the repository root. Tests use a disposable MongoDB instance
 
 ## Configuration
 
-### Production (set in the Render dashboard)
+### Production (set in the Vercel backend project)
 ```bash
 MONGO_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/projectcamp?retryWrites=true&w=majority
 ACCESS_TOKEN_SECRET=<your-generated-secret>
 REFRESH_TOKEN_SECRET=<your-generated-secret>
+ACCESS_TOKEN_EXPIRY=1d
+REFRESH_TOKEN_EXPIRY=10d
 CORS_ORIGIN=https://project-camp-fnza.vercel.app
-SERVER_URL=https://project-camp-server.onrender.com
+SERVER_URL=https://projectcamp-workspace-api.vercel.app
 FORGOT_PASSWORD_REDIRECT_URL=https://project-camp-fnza.vercel.app/reset-password
-# Mailtrap left blank — mail sends will log failures but not crash
+# Without SMTP credentials the app skips email delivery.
 ```
 
 `CORS_ORIGIN` must match the Vercel URL exactly, with no trailing slash, or the browser blocks every request.
 
 ### Production frontend (set in the Vercel dashboard)
 ```bash
-VITE_API_BASE_URL=https://project-camp-server.onrender.com/api/v1
+VITE_API_BASE_URL=https://projectcamp-workspace-api.vercel.app/api/v1
 ```
 
 Vercel's **Root Directory** must be set to `client`, since the frontend lives in a subfolder of this repo.
@@ -153,57 +155,10 @@ Open the [live app](https://project-camp-fnza.vercel.app) (or http://localhost:5
 
 ## Deployment
 
-Already deployed — backend on Render, frontend on Vercel. Both read config from environment variables, so no code changes are needed between local and production. The steps below document how it was set up, in case you need to redeploy or fork it.
+Two Vercel projects build from the same GitHub main branch.
 
-### 1. Backend — Render
-
-1. Go to [dashboard.render.com](https://dashboard.render.com) → **New** → **Web Service** → connect this GitHub repo.
-2. Render reads [render.yaml](render.yaml) and prefills: runtime Node, build `npm install`, start `node src/index.js`, health check `/api/v1/healthcheck`. Leave **Root Directory** blank.
-3. Add the secret env vars (the ones marked `sync: false`):
-
-   | Key | Value |
-   |---|---|
-   | `MONGO_URI` | your Atlas connection string |
-   | `ACCESS_TOKEN_SECRET` | fresh 64-byte hex |
-   | `REFRESH_TOKEN_SECRET` | a different 64-byte hex |
-   | `CORS_ORIGIN` | `https://project-camp-fnza.vercel.app` |
-   | `SERVER_URL` | `https://project-camp-server.onrender.com` |
-   | `FORGOT_PASSWORD_REDIRECT_URL` | `https://project-camp-fnza.vercel.app/reset-password` |
-   | `MAILTRAP_SMTP_USER` / `_PASS` | leave blank unless using Mailtrap |
-
-   Generate secrets with:
-   ```bash
-   node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
-   ```
-4. In **Atlas → Network Access**, add `0.0.0.0/0`. Render's free tier has no static outbound IP, so an IP allowlist will otherwise reject every connection.
-5. Deploy, then verify: `curl https://project-camp-server.onrender.com/api/v1/healthcheck`
-
-`CORS_ORIGIN` is a chicken-and-egg with step 2 — set it to a placeholder now and correct it once Vercel gives you the real URL.
-
-### 2. Frontend — Vercel
-
-1. [vercel.com/new](https://vercel.com/new) → import this repo.
-2. Set **Root Directory** to `client`. Vercel then auto-detects Vite (build `npm run build`, output `dist`).
-3. Add one env var: `VITE_API_BASE_URL` = `https://project-camp-server.onrender.com/api/v1` — the `/api/v1` suffix is required.
-4. Deploy. [client/vercel.json](client/vercel.json) rewrites all paths to `index.html` so React Router deep links survive a refresh.
-
-Vite inlines `VITE_*` vars at build time, so changing this value requires a redeploy, not just a restart.
-
-### 3. Close the loop
-
-Go back to Render and set `CORS_ORIGIN` to `https://project-camp-fnza.vercel.app` (no trailing slash). Render restarts automatically. Without this the browser blocks every request.
-
-### Free-tier caveats
-
-- Render free services sleep after ~15 min idle; the first request then takes 30–60s. Expect a slow first load.
-- For persistent new attachments, configure the three Cloudinary variables in the backend environment. Without them, files use local disk and may disappear after a deployment. Attachment URLs are public to anyone who has the link.
-
-## Production Checklist (When You Deploy)
-
-- [ ] Generate fresh JWT secrets for production
-- [ ] Switch `MONGO_URI` to a dedicated production cluster
-- [ ] Replace Mailtrap with a real email service (SendGrid, AWS SES, Mailgun)
-- [ ] Set `NODE_ENV=production` and `CORS_ORIGIN` to your deployed frontend URL
-- [ ] Review dependency audit results before deploying
-- [ ] Add a reverse proxy (nginx) and HTTPS certificates
-- [ ] Consider an `.nvmrc` or `engines` field to lock Node version (currently running 25.8.1)
+1. **Backend** — use the repository root with the Other preset. [vercel.json](vercel.json) routes HTTP and Socket.IO to [api/index.js](api/index.js). Set the Atlas URI, JWT secrets and expiries, server URL, frontend origin and reset URL in the backend environment. Check [API health](https://projectcamp-workspace-api.vercel.app/api/v1/healthcheck).
+2. **Frontend** — use the Vite preset with root directory `client`. Set `VITE_API_BASE_URL=https://projectcamp-workspace-api.vercel.app/api/v1` before building. Never put backend secrets in the frontend environment.
+3. **Chat** — the Socket.IO MongoDB adapter uses Atlas change streams to relay events between instances. Temporary events expire after two minutes. Message history lives in a separate collection.
+4. **Uploads** — use Cloudinary if configured. Otherwise Vercel saves small files in Atlas, which counts against the database storage quota. Local development uses disk. The hosted form limits uploads to 4 MB total per save. Anyone with an attachment URL can download it.
+5. **Email** — configure an SMTP provider for verification and password resets. Registration also works without SMTP.

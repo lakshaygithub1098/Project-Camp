@@ -3,6 +3,17 @@ import { randomUUID } from "node:crypto";
 import { mkdir, writeFile, unlink } from "node:fs/promises";
 import { extname } from "node:path";
 import { ApiError } from "./api-error.js";
+import mongoose from "mongoose";
+
+// Vercel has no persistent disk. Keep small uploads outside the task document.
+const uploads = () => mongoose.connection.db.collection("projectcamp_uploads");
+
+export async function downloadAttachment(req, res) {
+  const file = await uploads().findOne({ _id: req.params.id });
+  if (!file) throw new ApiError(404, "Attachment not found");
+  res.set("X-Content-Type-Options", "nosniff");
+  res.attachment(file.name).type("application/octet-stream").send(file.bytes.buffer);
+}
 
 function cloudEnabled() {
   const {
@@ -24,6 +35,15 @@ async function storeFile(file) {
     size: file.size,
   };
   if (!cloudEnabled()) {
+    if (process.env.VERCEL) {
+      const id = randomUUID();
+      await uploads().insertOne({ _id: id, bytes: file.buffer, name: file.originalname });
+      return {
+        ...metadata,
+        uploadId: id,
+        url: process.env.SERVER_URL + "/api/v1/attachments/" + id,
+      };
+    }
     // Keep local development usable without a cloud account.
     const ext = extname(file.originalname).toLowerCase();
     const safe = [
@@ -63,7 +83,9 @@ async function storeFile(file) {
 export async function removeAttachments(files) {
   for (const file of files) {
     try {
-      if (file.publicId && cloudEnabled()) {
+      if (file.uploadId) {
+        await uploads().deleteOne({ _id: file.uploadId });
+      } else if (file.publicId && cloudEnabled()) {
         await cloudinary.uploader.destroy(file.publicId, {
           resource_type: file.resourceType,
           invalidate: true,

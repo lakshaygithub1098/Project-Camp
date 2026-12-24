@@ -3,6 +3,7 @@
   "functions": { "api/index.js": { "maxDuration": 300 } },
   "rewrites": [
     { "source": "/api/v1/:path*", "destination": "/api" },
+    { "source": "/socket.io/", "destination": "/api" },
     { "source": "/socket.io/:path*", "destination": "/api" },
     { "source": "/", "destination": "/api" }
   ]

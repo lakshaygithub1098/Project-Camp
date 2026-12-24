@@ -6,8 +6,9 @@ import { Modal, Button, Input, Textarea, Select } from '@/components/ui';
 import { taskSchema } from '@/lib/validation';
 import { useMembers } from '@/hooks/useMembers';
 import { displayName, formatBytes } from '@/lib/format';
-import { TASK_PRIORITY_OPTIONS, TASK_STATUS_OPTIONS, MAX_ATTACHMENTS, MAX_ATTACHMENT_SIZE } from '@/lib/constants';
+import { TASK_PRIORITY_OPTIONS, TASK_STATUS_OPTIONS, MAX_ATTACHMENTS, MAX_ATTACHMENT_SIZE, API_BASE_URL } from '@/lib/constants';
 import toast from 'react-hot-toast';
+const onVercel = API_BASE_URL.includes('.vercel.app/');
 export function TaskFormModal({ isOpen, onClose, onSubmit, projectId, task, isSubmitting = false, }) {
     const isEditing = Boolean(task);
     const { data: members } = useMembers(projectId);
@@ -43,7 +44,9 @@ export function TaskFormModal({ isOpen, onClose, onSubmit, projectId, task, isSu
     }, [isOpen, task, reset]);
     const handleFilesSelected = (event) => {
         const selected = Array.from(event.target.files ?? []);
-        if (selected.some(file => file.size > MAX_ATTACHMENT_SIZE)) toast.error('Each file must be 5 MB or smaller');
+        if (onVercel && [...files, ...selected].reduce((sum, file) => sum + file.size, 0) > 4 * 1024 * 1024)
+            toast.error('Choose up to 4 MB of files per save');
+        else if (selected.some(file => file.size > MAX_ATTACHMENT_SIZE)) toast.error('Each file must be 5 MB or smaller');
         else if (files.length + selected.length > MAX_ATTACHMENTS) toast.error('Choose up to five files at once');
         else setFiles(current => [...current, ...selected]);
         // Reset so selecting the same file twice still fires a change event.
@@ -102,7 +105,7 @@ export function TaskFormModal({ isOpen, onClose, onSubmit, projectId, task, isSu
                   </li>))}
               </ul>)}
 
-            <p className="text-xs text-subtle">Add up to {MAX_ATTACHMENTS} files per save, 5 MB each. Anyone with a file URL can open it.</p>
+            <p className="text-xs text-subtle">Add up to {MAX_ATTACHMENTS} files per save, {onVercel ? '4 MB total' : '5 MB each'}. Anyone with a file URL can open it.</p>
           </div>
 
         <button type="submit" className="hidden" aria-hidden tabIndex={-1}/>

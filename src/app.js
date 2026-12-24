@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import multer from "multer";
+import { downloadAttachment } from "./utils/attachments.js";
 
 const app = express();
 
@@ -64,6 +65,7 @@ import { verifyJWT } from "./middlewares/auth.middleware.js";
 import { getDashboard } from "./controllers/dashboard.controllers.js";
 
 app.use("/api/v1/healthcheck", healthCheckRouter);
+app.get("/api/v1/attachments/:id", downloadAttachment);
 app.use("/api/v1/auth", authRouter);
 app.use("/api/v1/projects", projectRouter);
 app.use("/api/v1/tasks", taskRouter);

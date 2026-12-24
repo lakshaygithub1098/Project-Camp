@@ -7,6 +7,9 @@ export function createLiveSocket(scope, setStatus = () => {}) {
   const origin = new URL(API_BASE_URL, window.location.origin).origin;
   const socket = io(origin, {
     transports: ['websocket'],
+    // Use a path that also matches Vercel's rewrite without a trailing slash.
+    path: '/socket.io/live',
+    addTrailingSlash: false,
     autoConnect: false,
     auth: (callback) => callback({ ...scope, token: tokenStorage.getAccessToken() }),
   });

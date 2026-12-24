@@ -42,6 +42,7 @@ const taskSchema = new Schema(
           publicId: String,
           resourceType: String,
           localFile: String,
+          uploadId: String,
           mimetype: String,
           size: Number,
         },
