@@ -19,7 +19,7 @@ export async function notify(req, type, text, recipients, task) {
     const skip = new Set([String(req.user._id)]);
     if (type === "chat") {
       // Skip a member only if at least one of their chat tabs is visible.
-      for (const member of onlineMembers(io, projectRoom(project), true))
+      for (const member of await onlineMembers(io, projectRoom(project), true))
         skip.add(member.userId);
     }
     const rows = members

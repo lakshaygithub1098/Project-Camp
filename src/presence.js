@@ -1,8 +1,10 @@
 // Socket.IO already tracks connections. Group tabs by user before broadcasting.
-export function onlineMembers(io, room, visibleOnly = false) {
+export async function onlineMembers(io, room, visibleOnly = false) {
   const members = new Map();
-  for (const socketId of io.sockets.adapter.rooms.get(room) ?? []) {
-    const { userId, name, typing, visible } = io.sockets.sockets.get(socketId).data;
+  // A second tab or teammate can be connected to another server.
+  const sockets = await io.in(room).fetchSockets().catch(() => io.local.in(room).fetchSockets());
+  for (const { data } of sockets) {
+    const { userId, name, typing, visible } = data;
     if (visibleOnly && !visible) continue;
     if (!members.has(userId))
       members.set(userId, { userId, name, typing: false });
@@ -12,8 +14,8 @@ export function onlineMembers(io, room, visibleOnly = false) {
 }
 
 export function trackPresence(io, socket, room) {
-  function publish() {
-    io.to(room).emit("presence:update", onlineMembers(io, room));
+  async function publish() {
+    io.to(room).emit("presence:update", await onlineMembers(io, room));
   }
 
   socket.join(room);

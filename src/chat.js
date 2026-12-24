@@ -50,6 +50,7 @@ export function setupChat(io) {
   io.on("connection", (socket) => {
     if (socket.data.projectId) {
       trackPresence(io, socket, projectRoom(socket.data.projectId));
+      socket.join(projectRoom(socket.data.projectId) + ":" + socket.data.userId);
     } else {
       socket.join("inbox:" + socket.data.userId);
     }
@@ -71,13 +72,7 @@ export function setupChat(io) {
 // A user can have the same project open in multiple browser tabs.
 export function disconnectChat(io, projectId, userId) {
   const room = projectRoom(projectId);
-  for (const socket of io.sockets.sockets.values()) {
-    if (
-      socket.rooms.has(room) &&
-      (!userId || socket.data.userId === String(userId).toLowerCase())
-    ) {
-      socket.emit("chat:removed");
-      socket.disconnect();
-    }
-  }
+  const target = io.in(userId ? room + ":" + String(userId).toLowerCase() : room);
+  target.emit("chat:removed");
+  target.disconnectSockets();
 }
