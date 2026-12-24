@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
+import multer from "multer";
 
 const app = express();
 
@@ -20,7 +21,7 @@ app.use(cookieParser());
 // "https://foo.vercel.app/" would silently never match. Normalise both sides.
 const normalizeOrigin = (value) => value.trim().replace(/\/+$/, "");
 
-const allowedOrigins = [
+export const allowedOrigins = [
   "https://project-camp-fnza.vercel.app",
   "http://localhost:5173",
   ...(process.env.CORS_ORIGIN?.split(",") ?? []),
@@ -58,15 +59,29 @@ import authRouter from "./routes/auth.routes.js";
 import projectRouter from "./routes/project.routes.js";
 import taskRouter from "./routes/task.routes.js";
 import noteRouter from "./routes/note.routes.js";
+import notificationRouter from "./routes/notification.routes.js";
+import { verifyJWT } from "./middlewares/auth.middleware.js";
+import { getDashboard } from "./controllers/dashboard.controllers.js";
 
 app.use("/api/v1/healthcheck", healthCheckRouter);
 app.use("/api/v1/auth", authRouter);
 app.use("/api/v1/projects", projectRouter);
 app.use("/api/v1/tasks", taskRouter);
 app.use("/api/v1/notes", noteRouter);
+app.use("/api/v1/notifications", notificationRouter);
+app.get("/api/v1/dashboard", verifyJWT, getDashboard);
 
 // Global error handler. Must be registered after all routes.
 app.use((err, req, res, _next) => {
+  if (err instanceof multer.MulterError) {
+    const message =
+      err.code === "LIMIT_FILE_SIZE"
+        ? "Each attachment must be 5 MB or smaller"
+        : "Use up to five attachments";
+    return res
+      .status(400)
+      .json({ success: false, statusCode: 400, message, data: null });
+  }
   const statusCode = err.statusCode || 500;
   const message = err.message || "Internal Server Error";
 

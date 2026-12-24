@@ -1,4 +1,13 @@
 import { Router } from "express";
+import { getProjectSummary } from "../controllers/dashboard.controllers.js";
+import mongoose from "mongoose";
+import { ApiError } from "../utils/api-error.js";
+import {
+  createComment,
+  deleteComment,
+  listComments,
+  loadCommentTask,
+} from "../controllers/comment.controllers.js";
 import {
   createSubTask,
   createTask,
@@ -11,49 +20,55 @@ import {
 } from "../controllers/task.controllers.js";
 import {
   verifyJWT,
-  validateProjectPermission,
+  requireMember,
+  requireTaskManager,
 } from "../middlewares/auth.middleware.js";
 import { upload } from "../middlewares/multer.middleware.js";
-import { AvailableUserRole, UserRolesEnum } from "../utils/constants.js";
 
 const router = Router();
 router.use(verifyJWT);
+router.get("/:projectId/summary", requireMember, getProjectSummary);
+
+for (const param of ["taskId", "commentId", "subTaskId"]) {
+  router.param(param, (req, res, next, value) => {
+    if (!mongoose.isObjectIdOrHexString(value)) {
+      return next(new ApiError(400, `Invalid ${param}`));
+    }
+    next();
+  });
+}
+
+router
+  .route("/:projectId/t/:taskId/comments")
+  .all(requireMember, loadCommentTask)
+  .get(listComments)
+  .post(createComment);
+
+router.delete(
+  "/:projectId/t/:taskId/comments/:commentId",
+  requireMember,
+  loadCommentTask,
+  deleteComment,
+);
 
 router
   .route("/:projectId")
-  .get(validateProjectPermission(AvailableUserRole), getTasks)
-  .post(
-    validateProjectPermission([UserRolesEnum.ADMIN, UserRolesEnum.PROJECT_ADMIN]),
-    upload.array("attachments", 5),
-    createTask,
-  );
+  .get(requireMember, getTasks)
+  .post(requireTaskManager, upload.array("attachments", 5), createTask);
 
 router
   .route("/:projectId/t/:taskId")
-  .get(validateProjectPermission(AvailableUserRole), getTaskById)
-  .put(
-    validateProjectPermission([UserRolesEnum.ADMIN, UserRolesEnum.PROJECT_ADMIN]),
-    upload.array("attachments", 5),
-    updateTask,
-  )
-  .delete(
-    validateProjectPermission([UserRolesEnum.ADMIN, UserRolesEnum.PROJECT_ADMIN]),
-    deleteTask,
-  );
+  .get(requireMember, getTaskById)
+  .put(requireTaskManager, upload.array("attachments", 5), updateTask)
+  .delete(requireTaskManager, deleteTask);
 
 router
   .route("/:projectId/t/:taskId/subtasks")
-  .post(
-    validateProjectPermission([UserRolesEnum.ADMIN, UserRolesEnum.PROJECT_ADMIN]),
-    createSubTask,
-  );
+  .post(requireTaskManager, createSubTask);
 
 router
   .route("/:projectId/st/:subTaskId")
-  .put(validateProjectPermission(AvailableUserRole), updateSubTask)
-  .delete(
-    validateProjectPermission([UserRolesEnum.ADMIN, UserRolesEnum.PROJECT_ADMIN]),
-    deleteSubTask,
-  );
+  .put(requireMember, updateSubTask)
+  .delete(requireTaskManager, deleteSubTask);
 
 export default router;

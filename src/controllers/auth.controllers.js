@@ -28,7 +28,7 @@ const generateAccessAndRefreshTokens = async (userId) => {
 };
 
 const registerUser = asyncHandler(async (req, res) => {
-  const { email, username, password, role } = req.body;
+  const { email, username, password, fullName } = req.body;
 
   const existedUser = await User.findOne({
     $or: [{ username }, { email }],
@@ -40,6 +40,7 @@ const registerUser = asyncHandler(async (req, res) => {
 
   const user = await User.create({
     email,
+    fullName,
     password,
     username,
     isEmailVerified: false,
@@ -53,12 +54,12 @@ const registerUser = asyncHandler(async (req, res) => {
 
   await user.save({ validateBeforeSave: false });
 
-  await sendEmail({
+  const verificationSent = await sendEmail({
     email: user?.email,
     subject: "Please verify your email",
     mailgenContent: emailVerificationMailgenContent(
       user.username,
-      `${req.protocol}://${req.get("host")}/api/v1/users/verify-email/${unHashedToken}`,
+      `${req.protocol}://${req.get("host")}/api/v1/auth/verify-email/${unHashedToken}`,
     ),
   });
 
@@ -74,9 +75,9 @@ const registerUser = asyncHandler(async (req, res) => {
     .status(201)
     .json(
       new ApiResponse(
-        200,
-        { user: createdUser },
-        "User registered successfully and verification email has been sent on your email",
+        201,
+        { user: createdUser, verificationSent },
+        "Account created",
       ),
     );
 });
@@ -215,18 +216,17 @@ const resendEmailVerification = asyncHandler(async (req, res) => {
 
   await user.save({ validateBeforeSave: false });
 
-  await sendEmail({
+  const verificationSent = await sendEmail({
     email: user?.email,
     subject: "Please verify your email",
     mailgenContent: emailVerificationMailgenContent(
       user.username,
-      `${req.protocol}://${req.get("host")}/api/v1/users/verify-email/${unHashedToken}`,
+      `${req.protocol}://${req.get("host")}/api/v1/auth/verify-email/${unHashedToken}`,
     ),
   });
 
-  return res
-    .status(200)
-    .json(new ApiResponse(200, {}, "Mail has been sent to your email ID"));
+  if (!verificationSent) throw new ApiError(503, "Verification email is unavailable on this server.");
+  return res.status(200).json(new ApiResponse(200, {}, "Verification email sent"));
 });
 
 const refreshAccessToken = asyncHandler(async (req, res) => {

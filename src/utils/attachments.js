@@ -1,0 +1,110 @@
+import { v2 as cloudinary } from "cloudinary";
+import { randomUUID } from "node:crypto";
+import { mkdir, writeFile, unlink } from "node:fs/promises";
+import { extname } from "node:path";
+import { ApiError } from "./api-error.js";
+
+function cloudEnabled() {
+  const {
+    CLOUDINARY_CLOUD_NAME: cloud_name,
+    CLOUDINARY_API_KEY: api_key,
+    CLOUDINARY_API_SECRET: api_secret,
+  } = process.env;
+  if (!cloud_name && !api_key && !api_secret) return false;
+  if (!cloud_name || !api_key || !api_secret)
+    throw new ApiError(503, "Cloudinary configuration is incomplete");
+  cloudinary.config({ cloud_name, api_key, api_secret, secure: true });
+  return true;
+}
+
+async function storeFile(file) {
+  const metadata = {
+    name: file.originalname,
+    mimetype: file.mimetype,
+    size: file.size,
+  };
+  if (!cloudEnabled()) {
+    // Keep local development usable without a cloud account.
+    const ext = extname(file.originalname).toLowerCase();
+    const safe = [
+      ".png",
+      ".jpg",
+      ".jpeg",
+      ".webp",
+      ".gif",
+      ".pdf",
+      ".txt",
+    ].includes(ext);
+    const localFile = randomUUID() + (safe ? ext : ".bin");
+    await mkdir("public/images", { recursive: true });
+    await writeFile("public/images/" + localFile, file.buffer);
+    const base =
+      process.env.SERVER_URL ||
+      "http://localhost:" + (process.env.PORT || 3000);
+    return { ...metadata, localFile, url: base + "/images/" + localFile };
+  }
+
+  const result = await new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      { folder: "projectcamp/tasks", resource_type: "auto" },
+      (error, data) => (error ? reject(error) : resolve(data)),
+    );
+    stream.on("error", reject);
+    stream.end(file.buffer);
+  });
+  return {
+    ...metadata,
+    url: result.secure_url,
+    publicId: result.public_id,
+    resourceType: result.resource_type,
+  };
+}
+
+export async function removeAttachments(files) {
+  for (const file of files) {
+    try {
+      if (file.publicId && cloudEnabled()) {
+        await cloudinary.uploader.destroy(file.publicId, {
+          resource_type: file.resourceType,
+          invalidate: true,
+        });
+      } else if (
+        file.localFile &&
+        /^[a-f0-9-]{36}\.[a-z]+$/.test(file.localFile)
+      ) {
+        await unlink("public/images/" + file.localFile);
+      }
+    } catch {
+      console.warn(
+        "Could not clean up attachment",
+        file.publicId || file.localFile,
+      );
+    }
+  }
+}
+
+export async function saveWithAttachments(task, files = []) {
+  // Validate before uploading. Only remove files added by this request on failure.
+  try {
+    await task.validate();
+  } catch (error) {
+    if (error.name === "ValidationError")
+      throw new ApiError(
+        400,
+        "Check the task title, status, priority and due date",
+      );
+    throw error;
+  }
+  const added = [];
+  try {
+    for (const file of files) added.push(await storeFile(file));
+    if (added.length) task.attachments.push(...added);
+    await task.save();
+  } catch (error) {
+    await removeAttachments(added);
+    if (added.length < files.length && !(error instanceof ApiError)) {
+      throw new ApiError(502, "Attachment upload failed. Please try again.");
+    }
+    throw error;
+  }
+}

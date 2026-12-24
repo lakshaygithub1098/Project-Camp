@@ -1,11 +1,30 @@
 import { User } from "../models/user.models.js";
+import { Invitation } from "../models/invitation.models.js";
+import { removeAttachments } from "../utils/attachments.js";
+import { Message } from "../models/message.models.js";
+import { disconnectChat } from "../chat.js";
+import { notify, clearNotifications } from "../utils/notify.js";
 import { Project } from "../models/project.models.js";
+import { Activity } from "../models/activity.models.js";
+import { Comment } from "../models/comment.models.js";
+import { Task } from "../models/task.models.js";
+import { Subtask } from "../models/subtask.models.js";
+import { ProjectNote } from "../models/note.models.js";
+import { logActivity } from "../utils/log-activity.js";
 import { ProjectMember } from "../models/projectmember.models.js";
 import { ApiResponse } from "../utils/api-response.js";
 import { ApiError } from "../utils/api-error.js";
 import { asyncHandler } from "../utils/async-handler.js";
 import mongoose from "mongoose";
 import { AvailableUserRole, UserRolesEnum } from "../utils/constants.js";
+
+export const getActivity = asyncHandler(async (req, res) => {
+  const activities = await Activity.find({ project: req.params.projectId })
+    .sort({ createdAt: -1, _id: -1 })
+    .limit(20)
+    .populate("actor", "username fullName avatar.url");
+  res.json(new ApiResponse(200, activities, "Recent project activity"));
+});
 
 const getProjects = asyncHandler(async (req, res) => {
   const projects = await ProjectMember.aggregate([
@@ -40,7 +59,7 @@ const getProjects = asyncHandler(async (req, res) => {
       },
     },
     {
-        $unwind: "$project",
+      $unwind: "$project",
     },
     {
       $project: {
@@ -90,6 +109,12 @@ const createProject = asyncHandler(async (req, res) => {
     project: new mongoose.Types.ObjectId(project._id),
     role: UserRolesEnum.ADMIN,
   });
+  await logActivity(
+    project._id,
+    req.user._id,
+    "PROJECT_CREATED",
+    "created the project",
+  );
 
   return res
     .status(201)
@@ -112,6 +137,12 @@ const updateProject = asyncHandler(async (req, res) => {
   if (!project) {
     throw new ApiError(404, "Project not found");
   }
+  await logActivity(
+    projectId,
+    req.user._id,
+    "PROJECT_UPDATED",
+    "updated project details",
+  );
   return res
     .status(200)
     .json(new ApiResponse(200, project, "Project updated successfully"));
@@ -124,6 +155,21 @@ const deleteProject = asyncHandler(async (req, res) => {
   if (!project) {
     throw new ApiError(404, "Project not found");
   }
+  disconnectChat(req.app.get("io"), projectId);
+  const tasks = await Task.find({ project: projectId }).select("attachments");
+  const taskIds = tasks.map((task) => task._id);
+  await Promise.all([
+    removeAttachments(tasks.flatMap((task) => task.attachments)),
+    Message.deleteMany({ project: projectId }),
+    Invitation.deleteOne({ project: projectId }),
+    clearNotifications(req, { project: projectId }),
+    Comment.deleteMany({ task: { $in: taskIds } }),
+    Subtask.deleteMany({ task: { $in: taskIds } }),
+    Task.deleteMany({ project: projectId }),
+    ProjectNote.deleteMany({ project: projectId }),
+    Activity.deleteMany({ project: projectId }),
+    ProjectMember.deleteMany({ project: projectId }),
+  ]);
   return res
     .status(200)
     .json(new ApiResponse(200, project, "Project deleted successfully"));
@@ -138,20 +184,19 @@ const addMembersToProject = asyncHandler(async (req, res) => {
     throw new ApiError(404, "User does not exists");
   }
 
-  await ProjectMember.findByIdAndUpdate(
-    {
-      user: new mongoose.Types.ObjectId(user._id),
-      project: new mongoose.Types.ObjectId(projectId),
-    },
-    {
-      user: new mongoose.Types.ObjectId(user._id),
-      project: new mongoose.Types.ObjectId(projectId),
-      role: role,
-    },
-    {
-      new: true,
-      upsert: true,
-    },
+  const result = await ProjectMember.updateOne(
+    { user: user._id, project: projectId },
+    { $setOnInsert: { role } },
+    { upsert: true },
+  );
+  if (!result.upsertedCount)
+    throw new ApiError(409, "Already a project member");
+  await notify(req, "project", "added you to the project", [user._id]);
+  await logActivity(
+    projectId,
+    req.user._id,
+    "MEMBER_ADDED",
+    `added @${user.username} to the project`,
   );
 
   return res
@@ -234,6 +279,7 @@ const updateMemberRole = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Project member not found");
   }
 
+  const oldRole = projectMember.role;
   projectMember = await ProjectMember.findByIdAndUpdate(
     projectMember._id,
     {
@@ -246,6 +292,15 @@ const updateMemberRole = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Project member not found");
   }
 
+  if (oldRole !== newRole) {
+    const user = await User.findById(userId).select("username");
+    await logActivity(
+      projectId,
+      req.user._id,
+      "MEMBER_ROLE_CHANGED",
+      `changed ${user ? "@" + user.username : "a member"}’s role to ${newRole.replace("_", " ")}`,
+    );
+  }
   return res
     .status(200)
     .json(
@@ -275,6 +330,15 @@ const deleteMember = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Project member not found");
   }
 
+  disconnectChat(req.app.get("io"), projectId, userId);
+  await clearNotifications(req, { project: projectId, recipient: userId });
+  const user = await User.findById(userId).select("username");
+  await logActivity(
+    projectId,
+    req.user._id,
+    "MEMBER_REMOVED",
+    `removed ${user ? "@" + user.username : "a member"} from the project`,
+  );
   return res
     .status(200)
     .json(

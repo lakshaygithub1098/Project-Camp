@@ -1,5 +1,5 @@
 import mongoose, { Schema } from "mongoose";
-import { AvailableTaskStatues, TaskStatusEnum } from "../utils/constants.js";
+import { AvailableTaskStatuses, TaskStatusEnum } from "../utils/constants.js";
 
 const taskSchema = new Schema(
   {
@@ -24,7 +24,7 @@ const taskSchema = new Schema(
     },
     status: {
       type: String,
-      enum: AvailableTaskStatues,
+      enum: AvailableTaskStatuses,
       default: TaskStatusEnum.TODO,
     },
     priority: {
@@ -38,6 +38,10 @@ const taskSchema = new Schema(
       type: [
         {
           url: String,
+          name: String,
+          publicId: String,
+          resourceType: String,
+          localFile: String,
           mimetype: String,
           size: Number,
         },
@@ -47,5 +51,9 @@ const taskSchema = new Schema(
   },
   { timestamps: true },
 );
+
+taskSchema.index({ project: 1, createdAt: -1, _id: -1 });
+taskSchema.index({ project: 1, status: 1 });
+taskSchema.index({ project: 1, updatedAt: -1, _id: -1 });
 
 export const Task = mongoose.model("Task", taskSchema);

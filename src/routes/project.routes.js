@@ -1,9 +1,21 @@
 import { Router } from "express";
 import {
+  createInvitation,
+  revokeInvitation,
+  previewInvitation,
+  acceptInvitation,
+} from "../controllers/invitation.controllers.js";
+import {
+  listMessages,
+  sendMessage,
+  deleteMessage,
+} from "../controllers/message.controllers.js";
+import {
   addMembersToProject,
   createProject,
   deleteMember,
   getProjects,
+  getActivity,
   getProjectById,
   getProjectMembers,
   updateProject,
@@ -17,12 +29,28 @@ import {
 } from "../validators/index.js";
 import {
   verifyJWT,
-  validateProjectPermission,
+  requireMember,
+  requireAdmin,
 } from "../middlewares/auth.middleware.js";
-import { AvailableUserRole, UserRolesEnum } from "../utils/constants.js";
 
 const router = Router();
 router.use(verifyJWT);
+
+router.post("/invitations/preview", previewInvitation);
+router.post("/invitations/accept", acceptInvitation);
+router
+  .route("/:projectId/invitation")
+  .all(requireAdmin)
+  .post(createInvitation)
+  .delete(revokeInvitation);
+
+router
+  .route("/:projectId/messages")
+  .all(requireMember)
+  .get(listMessages)
+  .post(sendMessage);
+
+router.delete("/:projectId/messages/:messageId", requireMember, deleteMessage);
 
 router
   .route("/")
@@ -31,20 +59,17 @@ router
 
 router
   .route("/:projectId")
-  .get(validateProjectPermission(AvailableUserRole), getProjectById)
-  .put(
-    validateProjectPermission([UserRolesEnum.ADMIN]),
-    createProjectValidator(),
-    validate,
-    updateProject,
-  )
-  .delete(validateProjectPermission([UserRolesEnum.ADMIN]), deleteProject);
+  .get(requireMember, getProjectById)
+  .put(requireAdmin, createProjectValidator(), validate, updateProject)
+  .delete(requireAdmin, deleteProject);
+
+router.get("/:projectId/activity", requireMember, getActivity);
 
 router
   .route("/:projectId/members")
-  .get(getProjectMembers)
+  .get(requireMember, getProjectMembers)
   .post(
-    validateProjectPermission([UserRolesEnum.ADMIN]),
+    requireAdmin,
     addMembertoProjectValidator(),
     validate,
     addMembersToProject,
@@ -52,7 +77,7 @@ router
 
 router
   .route("/:projectId/members/:userId")
-  .put(validateProjectPermission([UserRolesEnum.ADMIN]), updateMemberRole)
-  .delete(validateProjectPermission([UserRolesEnum.ADMIN]), deleteMember);
+  .put(requireAdmin, updateMemberRole)
+  .delete(requireAdmin, deleteMember);
 
 export default router;

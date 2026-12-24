@@ -1,6 +1,6 @@
-# ProjectCamp — Live
+# ProjectCamp
 
-A collaborative project management app (simplified Jira/Trello) built with React, TypeScript, Express, and MongoDB.
+A collaborative project management app (simplified Jira/Trello) built with React, JavaScript, Express, and MongoDB.
 
 ## Live Deployment
 
@@ -25,40 +25,57 @@ The API is mounted at `/api/v1` — health check: [`/api/v1/healthcheck`](https:
 
 Point `client/.env` at `VITE_API_BASE_URL=http://localhost:8000/api/v1` to develop against a local backend instead of the hosted one.
 
----
-
-## What Works
-
-### Backend — 14/14 Automated Tests Passing
-
-✅ **All APIs operational:** auth, projects, members, tasks, subtasks, notes  
-✅ **Every stub implemented:** update/delete for tasks and subtasks  
-✅ **Schema extended:** `priority` and `dueDate` added to Task model  
-✅ **Error handler:** JSON responses for all failures (no HTML stack traces)  
-✅ **CORS configured:** frontend origin whitelisted  
-
-The backend was repaired from a non-booting state:
-- Fixed `validateProjectPermission` never returning its handler
-- Added missing imports (`crypto`, `mongoose`)
-- Fixed `Task` export typo (`Taks` → `Task`)
-- Corrected `res.staus` typos
-- Fixed `getProjects` aggregation field mismatch (`projects` → `project`)
-- Created missing task.routes.js, note.controllers.js, note.routes.js
-- Implemented all `//chai` stubs (updateTask, deleteTask, create/update/deleteSubtask)
-- Added global error middleware
-
-### Frontend — 94 TypeScript Files, Production Build Verified
-
-✅ **All pages built:** Landing, Login, Register, Email Verification, Password Reset, Dashboard, Projects, Tasks, Members, Notes, Profile, Settings, 404  
-✅ **Full UI kit:** 20+ reusable components (Button, Modal, Table, Card, Badge, Avatar, form controls, loading states, error boundaries)  
-✅ **Routing:** Lazy-loaded pages, protected routes, public-only routes, nested project tabs  
-✅ **Query layer:** TanStack Query with optimistic updates, retry logic, proper invalidation  
-✅ **Themes:** Light + dark mode with token-based system, persisted across reloads  
-✅ **Type-safe:** All endpoints typed, Zod validation, zero build errors  
-
-Every API the frontend calls exists and returns the expected shape — tasks, subtasks, notes, members, projects all wire up.
+For testing on another laptop on trusted Wi-Fi, run `npm run dev` and `npm --prefix client run dev:lan` on the host. Open `http://<host-Wi-Fi-IPv4>:5173/register` on the other device. Vite forwards API and Socket.IO requests to the local backend. Check `/api/v1/healthcheck` on the same frontend address if signup fails. Use test credentials on local HTTP. Missing Mailtrap credentials skip verification mail without blocking signup.
 
 ---
+
+## How the backend works
+
+A project is the shared space for a team. Each project has its own tasks, members, chat and notes. The dashboard summarizes work across projects. The Inbox holds each user's private notifications.
+
+### 1. Who can change a task?
+
+Open [task routes](src/routes/task.routes.js) and [auth middleware](src/middlewares/auth.middleware.js) together.
+
+1. Express runs `verifyJWT` to identify the signed-in user. A missing or invalid login returns **401**.
+2. The permission middleware looks up the user's membership for the project in the URL. A user can have different roles in different projects. Insufficient permission returns **403**.
+3. The controller looks up the task using both its ID and the project ID. A task outside that project returns **404**.
+
+| Middleware | Allowed roles | Example |
+|---|---|---|
+| `requireMember` | All project members | Read tasks and notes, add a comment |
+| `requireTaskManager` | Admin and project admin | Create, move or delete tasks |
+| `requireAdmin` | Admin | Invite people, change roles or edit notes |
+
+The UI hides unavailable actions. Express enforces the rules even when a request comes directly from an API client.
+
+### 2. What happens when I move a card?
+
+Drag a task to **Done**, then reload the page.
+
+1. The [board](client/src/pages/projects/ProjectTasks.jsx) sends the new status to `PUT /api/v1/tasks/:projectId/t/:taskId`.
+2. After the permission checks, [updateTask](src/controllers/task.controllers.js) validates the status, saves the task and records the change in project activity.
+3. The next board request reads the saved status from MongoDB. The [dashboard](src/controllers/dashboard.controllers.js) groups tasks by status to calculate completion.
+
+For a task detail view, `getTaskById` loads one task and its subtasks. Mongoose `populate` replaces user IDs with selected profile fields. This uses several small queries. The dashboard still uses MongoDB aggregation for counting many tasks.
+
+### 3. How does a teammate receive a message?
+
+Open the same project in two accounts. Send a message while both are in Chat. Then leave Chat in the second account and send another message.
+
+1. The [message controller](src/controllers/message.controllers.js) saves the message in MongoDB over HTTP. This provides history after a reload.
+2. [Socket.IO](src/chat.js) sends the saved message to connected members in the project's room.
+3. [notify](src/utils/notify.js) saves an alert for teammates without a visible chat tab. It tells each recipient's private socket room to refresh the Inbox. The sender is excluded.
+
+### Tests and deeper walkthroughs
+
+Run `npm test` from the repository root. Tests use a disposable MongoDB instance. The first run may download a MongoDB binary. [Project access tests](test/project-access.test.js) show how different roles and project boundaries are checked.
+
+- [Comments and activity](docs/week-1.md)
+- [Dashboard, search and pagination](docs/week-2.md)
+- [Chat and message history](docs/week-3.md)
+- [Presence, typing and notifications](docs/week-4.md)
+- [Invitations, attachments and Kanban](docs/week-5.md)
 
 ## Configuration
 
@@ -99,28 +116,19 @@ VITE_API_BASE_URL=http://localhost:8000/api/v1
 
 ---
 
-## Known Limitations (By Design)
+## Limitations
 
-### No Email Delivery
-Mailtrap credentials are blank in `.env`. Registration works, but verification emails are silently dropped (logged to console). Users can register and the backend writes `isEmailVerified: false`, but the link never arrives.
-
-**To enable:** Sign up at [mailtrap.io](https://mailtrap.io), get SMTP credentials, fill `MAILTRAP_SMTP_USER` and `MAILTRAP_SMTP_PASS` in `.env`, restart the backend.
-
-### Backend Still Has Minor Gaps (Not Blocking)
-- **Comments:** The frontend Comment UI is fully built and wired to `POST /tasks/:projectId/t/:taskId/comments`, but no Comment model or route exists on the backend yet. The query layer treats 404s as "not available" and shows a notice rather than crashing.
-- **Profile update:** The Profile page shows user details and a "Refresh from server" button, but there's no `PUT /auth/profile` endpoint to actually edit them.
-- **Validation missing on tasks/notes:** The task and note controllers accept raw bodies without express-validator schemas — malformed payloads will hit Mongoose validation rather than being caught early.
-
-None of these block core usage (auth → projects → tasks → subtasks → members → notes all work), and you told me to build the frontend to spec regardless.
-
----
+- Verification and reset emails require mail credentials. Local registration can succeed without sending email.
+- Project activity shows recent changes. Older changes are not backfilled.
+- Profile details are read-only. Users can change their passwords.
+- See the deployment notes below for attachment storage and hosting limitations.
 
 ## Running It Yourself
 
 ```bash
 # Backend (repo root)
 npm install
-npm start
+npm run dev
 
 # Frontend (separate terminal)
 cd client
@@ -137,12 +145,9 @@ Then open http://localhost:5173.
 Open the [live app](https://project-camp-fnza.vercel.app) (or http://localhost:5173 if running locally).
 
 1. Click **Register** and create an account.
-2. You'll see "verification email sent" — ignore it (no Mailtrap configured).
-3. The backend wrote your user to MongoDB with `isEmailVerified: false`. You're logged in but the UI shows an "unverified" badge.
-4. Create a project. You're automatically added as Admin.
-5. Create tasks, add subtasks, set priority and due date, attach files, invite members, write notes.
-
-The smoke test exercised the full cycle and passed all 14 assertions — the stack is live.
+2. Sign in and create a project. The creator becomes its admin.
+3. Invite another account through **Members**. Assign a task, move it on the board and check **Overview** for the change.
+4. Open **Chat** to send a message. Open **Notes** in that project to record a decision.
 
 ---
 
@@ -191,7 +196,7 @@ Go back to Render and set `CORS_ORIGIN` to `https://project-camp-fnza.vercel.app
 ### Free-tier caveats
 
 - Render free services sleep after ~15 min idle; the first request then takes 30–60s. Expect a slow first load.
-- Uploaded attachments write to the container's local disk and are lost on every deploy or restart. Persisting them needs S3, Cloudinary, or a Render disk.
+- For persistent new attachments, configure the three Cloudinary variables in the backend environment. Without them, files use local disk and may disappear after a deployment. Attachment URLs are public to anyone who has the link.
 
 ## Production Checklist (When You Deploy)
 
@@ -199,6 +204,6 @@ Go back to Render and set `CORS_ORIGIN` to `https://project-camp-fnza.vercel.app
 - [ ] Switch `MONGO_URI` to a dedicated production cluster
 - [ ] Replace Mailtrap with a real email service (SendGrid, AWS SES, Mailgun)
 - [ ] Set `NODE_ENV=production` and `CORS_ORIGIN` to your deployed frontend URL
-- [ ] Add `npm audit fix` — 14 backend vulnerabilities flagged (4 moderate, 10 high) that affect dev dependencies
+- [ ] Review dependency audit results before deploying
 - [ ] Add a reverse proxy (nginx) and HTTPS certificates
 - [ ] Consider an `.nvmrc` or `engines` field to lock Node version (currently running 25.8.1)

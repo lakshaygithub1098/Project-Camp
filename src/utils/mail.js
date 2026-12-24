@@ -2,6 +2,8 @@ import Mailgen from "mailgen";
 import nodemailer from "nodemailer";
 
 const sendEmail = async (options) => {
+  // Local signup should still work when no Mailtrap account is configured.
+  if (!process.env.MAILTRAP_SMTP_USER || !process.env.MAILTRAP_SMTP_PASS) return false;
   const mailGenerator = new Mailgen({
     theme: "default",
     product: {
@@ -33,11 +35,13 @@ const sendEmail = async (options) => {
 
   try {
     await transporter.sendMail(mail);
+    return true;
   } catch (error) {
     console.error(
       "Email service failed siliently. Make sure that you have provided your MAILTRAP credentials in the .env file",
     );
-    console.error("Error: ", error);
+    console.error("SMTP error:", error.code);
+    return false;
   }
 };
 

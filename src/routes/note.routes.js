@@ -1,5 +1,6 @@
 import { Router } from "express";
 import {
+  loadNote,
   createNote,
   deleteNote,
   getNoteById,
@@ -8,31 +9,22 @@ import {
 } from "../controllers/note.controllers.js";
 import {
   verifyJWT,
-  validateProjectPermission,
+  requireMember,
+  requireAdmin,
 } from "../middlewares/auth.middleware.js";
-import { AvailableUserRole, UserRolesEnum } from "../utils/constants.js";
 
 const router = Router();
 router.use(verifyJWT);
 
 router
   .route("/:projectId")
-  .get(validateProjectPermission(AvailableUserRole), getNotes)
-  .post(
-    validateProjectPermission([UserRolesEnum.ADMIN]),
-    createNote,
-  );
+  .get(requireMember, getNotes)
+  .post(requireAdmin, createNote);
 
 router
   .route("/:projectId/n/:noteId")
-  .get(validateProjectPermission(AvailableUserRole), getNoteById)
-  .put(
-    validateProjectPermission([UserRolesEnum.ADMIN]),
-    updateNote,
-  )
-  .delete(
-    validateProjectPermission([UserRolesEnum.ADMIN]),
-    deleteNote,
-  );
+  .get(requireMember, loadNote, getNoteById)
+  .put(requireAdmin, loadNote, updateNote)
+  .delete(requireAdmin, loadNote, deleteNote);
 
 export default router;

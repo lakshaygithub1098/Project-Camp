@@ -4,48 +4,56 @@
 
 @layer base {
   :root {
-    --bg: 250 250 250;
+    --bg: 255 255 255;
     --surface: 255 255 255;
-    --elevated: 255 255 255;
-    --border: 229 231 235;
-    --border-strong: 209 213 219;
-    --fg: 17 24 39;
-    --muted: 107 114 128;
-    --subtle: 156 163 175;
+    --elevated: 246 246 246;
+    --border: 224 222 224;
+    --border-strong: 184 181 185;
+    --fg: 29 28 29;
+    --muted: 87 84 87;
+    --subtle: 108 105 108;
 
-    --brand: 79 70 229;
+    --brand: 97 31 105;
     --brand-fg: 255 255 255;
-    --brand-hover: 67 56 202;
-    --brand-subtle: 238 242 255;
+    --brand-hover: 74 21 75;
+    --brand-subtle: 246 237 248;
 
-    --success: 22 163 74;
-    --warning: 217 119 6;
-    --danger: 220 38 38;
-    --info: 2 132 199;
+    --bar: 53 13 54;
+    --sidebar: 74 21 75;
+    --action: #007a5a;
+    --action-hover: #006449;
+    --success: 0 112 81;
+    --warning: 142 86 0;
+    --danger: 194 27 75;
+    --info: 18 100 163;
   }
 
   .dark {
-    --bg: 9 9 11;
-    --surface: 24 24 27;
-    --elevated: 32 32 36;
-    --border: 46 46 52;
-    --border-strong: 63 63 70;
-    --fg: 244 244 245;
-    --muted: 161 161 170;
-    --subtle: 113 113 122;
+    color-scheme: dark;
+    --bg: 26 29 33;
+    --surface: 30 33 37;
+    --elevated: 40 43 48;
+    --border: 57 61 67;
+    --border-strong: 96 99 105;
+    --fg: 236 237 238;
+    --muted: 184 186 190;
+    --subtle: 165 167 172;
 
-    --brand: 129 140 248;
-    --brand-fg: 22 22 28;
-    --brand-hover: 165 180 252;
-    --brand-subtle: 39 39 60;
-
-    --success: 34 197 94;
-    --warning: 245 158 11;
-    --danger: 248 113 113;
-    --info: 56 189 248;
+    --brand: 222 169 234;
+    --brand-fg: 52 13 54;
+    --brand-hover: 237 199 246;
+    --brand-subtle: 65 43 72;
+    --bar: 32 11 34;
+    --sidebar: 52 18 55;
+    --success: 76 197 151;
+    --warning: 236 178 46;
+    --danger: 255 127 159;
+    --info: 96 193 235;
   }
 
-  * {
+  *,
+  ::before,
+  ::after {
     @apply border-border;
   }
 
@@ -119,4 +127,112 @@
   .scrollbar-thin::-webkit-scrollbar-thumb {
     @apply rounded-full bg-subtle/40;
   }
+}
+@layer base {
+  body {
+    letter-spacing: -0.01em;
+  }
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.03em;
+    overflow-wrap: anywhere;
+  }
+  main,
+  article,
+  section {
+    min-width: 0;
+  }
+  p,
+  dd {
+    overflow-wrap: anywhere;
+  }
+  ::selection {
+    background: rgb(var(--brand) / 0.2);
+  }
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: rgb(var(--subtle));
+  }
+}
+@media (hover: none) {
+  .group .opacity-0,
+  .group .message-delete {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+/* Keep the navigation and action colors together when switching themes. */
+.bg-bar {
+  background-color: rgb(var(--bar));
+}
+.bg-sidebar {
+  background-color: rgb(var(--sidebar));
+}
+.text-sidebar {
+  color: rgb(var(--sidebar));
+}
+.bg-action {
+  background-color: var(--action);
+}
+button.bg-action:where(:enabled:hover) {
+  background-color: var(--action-hover);
+}
+.accent-action {
+  accent-color: var(--action);
+}
+
+.preview-backdrop {
+  position: absolute;
+  z-index: -20;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 0;
+  height: 86%;
+  width: max(130vw, 1100px);
+  border-radius: 50% 50% 0 0;
+  background: rgb(var(--brand-subtle));
+}
+.preview-frame {
+  scroll-margin-top: 32px;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow:
+    0 20px 46px -18px rgb(53 13 54 / 0.3),
+    0 0 0 1px rgb(53 13 54 / 0.12);
+}
+.auth-form button[type='submit'] {
+  @apply bg-brand text-brand-fg hover:bg-brand-hover;
+}
+.auth-form h1 {
+  font-size: 30px;
+  line-height: 1.2;
+  letter-spacing: -0.05em;
+}
+.auth-form input,
+.auth-form button[type='submit'] {
+  height: 44px;
+}
+.nav-heading {
+  @apply px-3 pb-2 pt-5 text-[13px] font-semibold text-white/75;
+}
+main h1,
+main p,
+main h2 {
+  overflow-wrap: anywhere;
+}
+main h3 {
+  letter-spacing: -0.02em;
 }

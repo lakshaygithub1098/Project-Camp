@@ -7,14 +7,14 @@ import { asyncHandler } from "../utils/async-handler.js";
 
 const getNotes = asyncHandler(async (req, res) => {
   const { projectId } = req.params;
-  const project = await Project.findById(projectId);
+  const project = await Project.exists({ _id: projectId });
 
   if (!project) {
     throw new ApiError(404, "Project not found");
   }
 
   const notes = await ProjectNote.find({
-    project: new mongoose.Types.ObjectId(projectId),
+    project: projectId,
   })
     .populate("createdBy", "username fullName avatar")
     .sort({ createdAt: -1 });
@@ -28,74 +28,51 @@ const createNote = asyncHandler(async (req, res) => {
   const { projectId } = req.params;
   const { content } = req.body;
 
-  const project = await Project.findById(projectId);
+  const project = await Project.exists({ _id: projectId });
   if (!project) {
     throw new ApiError(404, "Project not found");
   }
 
   const note = await ProjectNote.create({
-    project: new mongoose.Types.ObjectId(projectId),
-    createdBy: new mongoose.Types.ObjectId(req.user._id),
+    project: projectId,
+    createdBy: req.user._id,
     content,
   });
 
-  const populated = await ProjectNote.findById(note._id).populate(
-    "createdBy",
-    "username fullName avatar",
-  );
+  await note.populate("createdBy", "username fullName avatar");
 
   return res
     .status(201)
-    .json(new ApiResponse(201, populated, "Note created successfully"));
+    .json(new ApiResponse(201, note, "Note created successfully"));
+});
+
+// Membership was checked on the route. The note must belong to that same project.
+export const loadNote = asyncHandler(async (req, res, next) => {
+  const { projectId, noteId } = req.params;
+  if (!mongoose.isObjectIdOrHexString(noteId))
+    throw new ApiError(400, "Invalid note ID");
+  req.note = await ProjectNote.findOne({ _id: noteId, project: projectId });
+  if (!req.note) throw new ApiError(404, "Note not found");
+  next();
 });
 
 const getNoteById = asyncHandler(async (req, res) => {
-  const { noteId } = req.params;
-
-  const note = await ProjectNote.findById(noteId).populate(
-    "createdBy",
-    "username fullName avatar",
-  );
-
-  if (!note) {
-    throw new ApiError(404, "Note not found");
-  }
-
-  return res
-    .status(200)
-    .json(new ApiResponse(200, note, "Note fetched successfully"));
+  await req.note.populate("createdBy", "username fullName avatar");
+  res.json(new ApiResponse(200, req.note, "Note fetched successfully"));
 });
 
 const updateNote = asyncHandler(async (req, res) => {
-  const { noteId } = req.params;
-  const { content } = req.body;
-
-  const note = await ProjectNote.findByIdAndUpdate(
-    noteId,
-    { content },
-    { new: true },
-  ).populate("createdBy", "username fullName avatar");
-
-  if (!note) {
-    throw new ApiError(404, "Note not found");
-  }
-
-  return res
-    .status(200)
-    .json(new ApiResponse(200, note, "Note updated successfully"));
+  if (typeof req.body?.content !== "string" || !req.body.content.trim())
+    throw new ApiError(400, "Note content is required");
+  req.note.content = req.body.content;
+  await req.note.save();
+  await req.note.populate("createdBy", "username fullName avatar");
+  res.json(new ApiResponse(200, req.note, "Note updated successfully"));
 });
 
 const deleteNote = asyncHandler(async (req, res) => {
-  const { noteId } = req.params;
-
-  const note = await ProjectNote.findByIdAndDelete(noteId);
-  if (!note) {
-    throw new ApiError(404, "Note not found");
-  }
-
-  return res
-    .status(200)
-    .json(new ApiResponse(200, note, "Note deleted successfully"));
+  await req.note.deleteOne();
+  res.json(new ApiResponse(200, req.note, "Note deleted successfully"));
 });
 
 export { getNotes, createNote, getNoteById, updateNote, deleteNote };
