@@ -35,7 +35,7 @@ function cloudEnabled() {
   return true;
 }
 
-async function storeFile(file) {
+async function storeFile(file, folder) {
   const metadata = {
     name: file.originalname,
     mimetype: file.mimetype,
@@ -73,7 +73,7 @@ async function storeFile(file) {
 
   const result = await new Promise((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream(
-      { folder: "projectcamp/tasks", resource_type: "auto" },
+      { folder, resource_type: "auto" },
       (error, data) => (error ? reject(error) : resolve(data)),
     );
     stream.on("error", reject);
@@ -112,23 +112,25 @@ export async function removeAttachments(files) {
   }
 }
 
-export async function saveWithAttachments(task, files = []) {
+export async function saveWithAttachments(record, files = []) {
+  const isChat = record.constructor.modelName === "Message";
+  const folder = isChat ? "projectcamp/chat" : "projectcamp/tasks";
   // Validate before uploading. Only remove files added by this request on failure.
   try {
-    await task.validate();
+    await record.validate();
   } catch (error) {
     if (error.name === "ValidationError")
       throw new ApiError(
         400,
-        "Check the task title, status, priority and due date",
+        isChat ? "Check your message" : "Check the task title, status, priority and due date",
       );
     throw error;
   }
   const added = [];
   try {
-    for (const file of files) added.push(await storeFile(file));
-    if (added.length) task.attachments.push(...added);
-    await task.save();
+    for (const file of files) added.push(await storeFile(file, folder));
+    if (added.length) record.attachments.push(...added);
+    await record.save();
   } catch (error) {
     await removeAttachments(added);
     if (added.length < files.length && !(error instanceof ApiError)) {

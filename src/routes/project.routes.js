@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { upload } from "../middlewares/multer.middleware.js";
 import {
   createInvitation,
   revokeInvitation,
@@ -48,7 +49,7 @@ router
   .route("/:projectId/messages")
   .all(requireMember)
   .get(listMessages)
-  .post(sendMessage);
+  .post(upload.array("attachments", 5), sendMessage);
 
 router.delete("/:projectId/messages/:messageId", requireMember, deleteMessage);
 

@@ -1,4 +1,5 @@
 import mongoose, { Schema } from "mongoose";
+import { attachmentSchema } from "./attachment.schema.js";
 import { AvailableTaskStatuses, TaskStatusEnum } from "../utils/constants.js";
 
 const taskSchema = new Schema(
@@ -34,21 +35,7 @@ const taskSchema = new Schema(
     dueDate: {
       type: Date,
     },
-    attachments: {
-      type: [
-        {
-          url: String,
-          name: String,
-          publicId: String,
-          resourceType: String,
-          localFile: String,
-          uploadId: String,
-          mimetype: String,
-          size: Number,
-        },
-      ],
-      default: [],
-    },
+    attachments: [attachmentSchema],
   },
   { timestamps: true },
 );

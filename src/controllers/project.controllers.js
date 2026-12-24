@@ -157,9 +157,10 @@ const deleteProject = asyncHandler(async (req, res) => {
   }
   disconnectChat(req.app.get("io"), projectId);
   const tasks = await Task.find({ project: projectId }).select("attachments");
+  const uploads = await Message.find({ project: projectId, "attachments.0": { $exists: true } }).select("attachments");
   const taskIds = tasks.map((task) => task._id);
   await Promise.all([
-    removeAttachments(tasks.flatMap((task) => task.attachments)),
+    removeAttachments([...tasks, ...uploads].flatMap((item) => item.attachments)),
     Message.deleteMany({ project: projectId }),
     Invitation.deleteOne({ project: projectId }),
     clearNotifications(req, { project: projectId }),

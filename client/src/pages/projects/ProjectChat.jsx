@@ -1,13 +1,15 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { format, isSameDay, isToday, isYesterday } from 'date-fns';
-import { Hash, SendHorizontal, Trash2 } from 'lucide-react';
+import { Hash, Paperclip, SendHorizontal, Trash2, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { useProjectContext } from '@/hooks/useProjectContext';
 import { useProjectChat } from '@/hooks/useProjectChat';
 import { chatService } from '@/services/chat.service';
 import { Avatar, Button, ConfirmDialog, Textarea } from '@/components/ui';
-import { displayName } from '@/lib/format';
+import { displayName, formatBytes } from '@/lib/format';
+import { MAX_ATTACHMENTS } from '@/lib/constants';
+import { AttachmentList } from '@/components/tasks/AttachmentList';
 import { normalizeApiError } from '@/lib/api-error';
 
 function dayLabel(date) {
@@ -34,6 +36,8 @@ function ChatRoom({ projectId, projectName, userId }) {
     useProjectChat(projectId);
   const writers = members.filter((person) => person.typing && person.userId !== userId);
   const [draft, setDraft] = useState('');
+  const [files, setFiles] = useState([]);
+  const picker = useRef(null);
   const [sending, setSending] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [selected, setSelected] = useState(null);
@@ -41,21 +45,33 @@ function ChatRoom({ projectId, projectName, userId }) {
   const input = useRef(null);
   const follow = useRef(true);
   const connected = status === 'Connected';
+  const canSend = connected && !sending && Boolean(draft.trim() || files.length);
   const latest = messages.at(-1)?._id;
 
   useLayoutEffect(() => {
     if (follow.current) list.current.scrollTop = list.current.scrollHeight;
-  }, [latest, connected]);
+  }, [latest, connected, files]);
+
+  function chooseFiles(event) {
+    const next = [...files, ...event.target.files];
+    event.target.value = '';
+    if (next.length > MAX_ATTACHMENTS) return toast.error('Choose up to five files per message');
+    if (next.reduce((sum, file) => sum + file.size, 0) > 4 * 1024 * 1024)
+      return toast.error('Choose up to 4 MB of files per message');
+    setFiles(next);
+    input.current?.focus();
+  }
 
   async function send(event) {
     event.preventDefault();
-    if (!draft.trim() || sending || !connected) return;
+    if (!canSend) return;
     setSending(true);
     typing(false);
     follow.current = true;
     try {
-      await chatService.send(projectId, draft.trim());
+      await chatService.send(projectId, draft.trim(), files);
       setDraft('');
+      setFiles([]);
     } catch (error) {
       toast.error(normalizeApiError(error).message);
     } finally {
@@ -175,9 +191,14 @@ function ChatRoom({ projectId, projectName, userId }) {
                         </button>
                       )}
                     </div>
-                    <p className="whitespace-pre-wrap break-words text-[15px] leading-[1.45] text-fg">
+                    <p className="whitespace-pre-wrap break-words text-[15px] leading-[1.45] text-fg empty:hidden">
                       {message.content}
                     </p>
+                    {message.attachments?.length > 0 && (
+                      <div className="mt-1 max-w-sm">
+                        <AttachmentList attachments={message.attachments} />
+                      </div>
+                    )}
                   </div>
                 </article>
               </div>
@@ -215,8 +236,33 @@ function ChatRoom({ projectId, projectName, userId }) {
             }
           }}
         />
-        <div className="mt-2 flex items-center justify-between gap-2">
-          <span className="text-xs text-subtle">
+        {files.length > 0 && (
+          <>
+            <ul className="my-2 flex max-h-24 flex-wrap gap-2 overflow-y-auto">
+              {files.map((file, index) => (
+                <li key={index} className="flex min-w-0 max-w-full items-center gap-2 rounded-lg border bg-elevated pl-2 text-xs">
+                  <span className="truncate" title={file.name}>{file.name}</span>
+                  <span className="shrink-0 text-muted">{formatBytes(file.size)}</span>
+                  <button type="button" className="p-2 hover:text-danger" disabled={sending}
+                    aria-label={`Remove ${file.name}`}
+                    onClick={() => setFiles(files.filter((_, i) => i !== index))}>
+                    <X size={14} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <p className="text-xs text-muted">4 MB total per message. Anyone with the file link can open it.</p>
+          </>
+        )}
+        <div className="mt-2 flex items-center gap-2">
+          <input hidden type="file" multiple ref={picker} onChange={chooseFiles} />
+          <Button variant="ghost" size="sm" className="px-2" aria-label="Attach files"
+            title="Attach up to 5 files (4 MB total)" disabled={sending || files.length >= MAX_ATTACHMENTS}
+            onClick={() => picker.current.click()}>
+            <Paperclip size={17} />
+            <span className="hidden sm:inline">Attach</span>
+          </Button>
+          <span className="mr-auto text-xs text-subtle">
             <span className="hidden sm:inline">Shift + Enter for a new line · </span>
             {draft.length}/2000
           </span>
@@ -224,7 +270,7 @@ function ChatRoom({ projectId, projectName, userId }) {
             type="submit"
             size="sm"
             isLoading={sending}
-            disabled={!connected || !draft.trim()}
+            disabled={!canSend}
             rightIcon={<SendHorizontal size={16} />}
           >
             Send

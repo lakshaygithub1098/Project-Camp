@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { Message } from "../models/message.models.js";
+import { saveWithAttachments, removeAttachments } from "../utils/attachments.js";
 import { projectRoom } from "../chat.js";
 import { notify } from "../utils/notify.js";
 import { ApiError } from "../utils/api-error.js";
@@ -26,19 +27,23 @@ export const listMessages = asyncHandler(async (req, res) => {
 
 export const sendMessage = asyncHandler(async (req, res) => {
   const { projectId } = req.params;
-  const content = req.body?.content;
+  const content = req.body?.content ?? "";
+  const files = req.files ?? [];
   if (
     typeof content !== "string" ||
-    !content.trim() ||
+    (!content.trim() && !files.length) ||
     content.trim().length > 2000
   ) {
-    throw new ApiError(400, "Write a message between 1 and 2000 characters");
+    throw new ApiError(400, "Attach a file or write a message up to 2000 characters");
   }
-  const message = await Message.create({
+  if (files.reduce((sum, file) => sum + file.size, 0) > 4 * 1024 * 1024)
+    throw new ApiError(400, "Choose up to 4 MB of files per message");
+  const message = new Message({
     project: projectId,
     sender: req.user._id,
     content: content.trim(),
   });
+  await saveWithAttachments(message, files);
   await message.populate("sender", senderFields);
 
   const io = req.app.get("io");
@@ -60,5 +65,6 @@ export const deleteMessage = asyncHandler(async (req, res) => {
 
   const io = req.app.get("io");
   io.to(projectRoom(projectId)).emit("message:deleted", message.id);
+  await removeAttachments(message.attachments);
   res.json(new ApiResponse(200, null, "Message deleted"));
 });

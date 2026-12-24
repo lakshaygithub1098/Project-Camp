@@ -132,6 +132,28 @@ test("Week 3 project chat", { timeout: 25000 }, async (t) => {
     },
   );
 
+  await t.test("members can send files with or without a caption", async () => {
+    const form = new FormData();
+    form.append("attachments", new Blob(["hello"]), "hello.txt");
+    await api(outsider, "POST", path, form, 403);
+    for (const caption of ["", "Meeting notes"]) {
+      form.set("content", caption);
+      const delivery = wait(alice, "message:new");
+      const sent = await api(member, "POST", path, form, 201);
+      const [live] = await delivery;
+      assert.equal(live.content, caption);
+      assert.equal(live.attachments[0].name, "hello.txt");
+      assert.deepEqual(await api(owner, "GET", path), [sent]);
+      const url = api.origin + "/images/" + sent.attachments[0].localFile;
+      assert.equal(await (await fetch(url)).text(), "hello");
+      await api(owner, "DELETE", path + "/" + sent._id, undefined, 404);
+      await api(member, "DELETE", path + "/" + sent._id);
+      assert.equal((await fetch(url)).status, 404);
+    }
+    form.append("attachments", new Blob([new Uint8Array(4 * 1024 * 1024)]), "big.txt");
+    await api(member, "POST", path, form, 400);
+  });
+
   await t.test(
     "reconnect and read older messages without duplicates",
     async () => {

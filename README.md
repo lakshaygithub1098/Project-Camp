@@ -149,7 +149,7 @@ Open the [live app](https://project-camp-fnza.vercel.app) (or http://localhost:5
 1. Click **Register** and create an account.
 2. Sign in and create a project. The creator becomes its admin.
 3. Invite another account through **Members**. Assign a task, move it on the board and check **Overview** for the change.
-4. Open **Chat** to send a message. Open **Notes** in that project to record a decision.
+4. Open **Chat** and click the paperclip to attach up to five files (4 MB total) with an optional caption. Any project member can send files. Anyone with a file link can open it.
 
 ---
 
